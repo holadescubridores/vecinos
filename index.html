@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pozo Sin Fondo — Control de fugas</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f172a'/%3E%3Cpath d='M16 26 L32 14 L48 26' fill='none' stroke='%2338bdf8' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cline x1='21' y1='23' x2='21' y2='39' stroke='%2394a3b8' stroke-width='3'/%3E%3Cline x1='43' y1='23' x2='43' y2='39' stroke='%2394a3b8' stroke-width='3'/%3E%3Crect x='17' y='38' width='30' height='14' rx='4' fill='%23334155' stroke='%23cbd5e1' stroke-width='2'/%3E%3Ccircle cx='32' cy='29' r='7' fill='%23fbbf24' stroke='%23f59e0b' stroke-width='2'/%3E%3Cpath d='M32 24 L29 29 H33 L31 34' fill='none' stroke='%230f172a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { background-color: #0f172a; color: #f1f5f9; font-family: system-ui, -apple-system, sans-serif; }
+    .card { background-color: #1e293b; border: 1px solid #334155; }
+    .badge-ok { background: #064e3b; color: #6ee7b7; border: 1px solid #059669; }
+    .badge-warn { background: #78350f; color: #fcd34d; border: 1px solid #d97706; }
+    .badge-danger { background: #7f1d1d; color: #fca5a5; border: 1px solid #dc2626; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- CABECERA -->
+  <header class="bg-slate-900/90 backdrop-blur border-b border-slate-800 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <!-- Logo SVG Pozo Sin Fondo -->
+        <svg class="w-11 h-11 shrink-0" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect width="64" height="64" rx="16" fill="#1e293b" stroke="#334155" stroke-width="2"/>
+          <path d="M14 27 L32 13 L50 27" stroke="#38bdf8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+          <line x1="20" y1="24" x2="20" y2="39" stroke="#94a3b8" stroke-width="3"/>
+          <line x1="44" y1="24" x2="44" y2="39" stroke="#94a3b8" stroke-width="3"/>
+          <rect x="16" y="38" width="32" height="15" rx="4" fill="#334155" stroke="#cbd5e1" stroke-width="2"/>
+          <line x1="16" y1="45" x2="48" y2="45" stroke="#475569" stroke-width="2"/>
+          <circle cx="32" cy="29" r="7.5" fill="#fbbf24" stroke="#f59e0b" stroke-width="2"/>
+          <path d="M33 24 L29.5 29.5 H33 L30.5 34.5" stroke="#0f172a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div>
+          <h1 class="text-xl font-bold tracking-tight text-white leading-none">Pozo Sin Fondo</h1>
+          <p class="text-xs text-sky-400 mt-1">Control de fugas</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="openHousesModal()" class="px-3 py-1.5 text-sm rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 transition">🏠 Mis Viviendas</button>
+        <button onclick="exportJSON()" class="px-3 py-1.5 text-sm rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 transition">⬇️ Exportar JSON</button>
+        <label class="px-3 py-1.5 text-sm rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 transition cursor-pointer">
+          ⬆️ Importar JSON
+          <input type="file" accept=".json" onchange="importJSON(event)" class="hidden" />
+        </label>
+        <button onclick="openServiceModal()" class="px-3.5 py-1.5 text-sm font-semibold rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 transition">+ Añadir servicio</button>
+      </div>
+    </div>
+
+    <!-- BARRA GLOBAL FILTRO VIVIENDAS -->
+    <div class="bg-slate-900/60 border-t border-slate-800">
+      <div class="max-w-7xl mx-auto px-4 py-2 flex items-center gap-2 overflow-x-auto" id="houseFilterBar"></div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-6 flex-1 w-full space-y-6">
+
+    <!-- KPIs -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="kpiGrid"></div>
+
+    <!-- ESTADO VACÍO / BIENVENIDA -->
+    <div id="emptyState" class="card rounded-2xl p-8 text-center space-y-5 hidden">
+      <div class="text-4xl">🪣</div>
+      <div>
+        <h2 class="text-xl font-semibold text-white">Tu Pozo Sin Fondo está vacío</h2>
+        <p class="text-slate-400 text-sm mt-1">Añade un servicio con los botones rápidos y te diré exactamente qué datos guardar por si quieres cambiar de compañía.</p>
+      </div>
+      <div class="flex flex-wrap justify-center gap-2 max-w-3xl mx-auto">
+        <button onclick="openServiceModal('luz')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm">⚡ + Luz</button>
+        <button onclick="openServiceModal('gas')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm">🔥 + Gas</button>
+        <button onclick="openServiceModal('agua')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm">💧 + Agua</button>
+        <button onclick="openServiceModal('internet')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm">📶 + Internet / Móvil</button>
+        <button onclick="openServiceModal('seguro_casa')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm">🏠 + Seguro Casa</button>
+        <button onclick="openServiceModal('coche')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm">🚗 + Coche</button>
+        <button onclick="openServiceModal('moto')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm">🏍️ + Moto</button>
+        <button onclick="openServiceModal('patinete_mio')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm">🛴 + Patinete (Mío)</button>
+        <button onclick="openServiceModal('patinete_pareja')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm">🛴 + Patinete (Pareja)</button>
+        <button onclick="openServiceModal('otro')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm">➕ + Otro</button>
+      </div>
+    </div>
+
+    <!-- LISTA DE SERVICIOS -->
+    <section id="servicesSection" class="space-y-3 hidden">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-semibold text-white">Tus servicios y seguros</h2>
+        <span class="text-xs text-slate-400" id="servicesCount"></span>
+      </div>
+      <div id="servicesList" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- GRÁFICOS Y COMPARADOR -->
+    <section id="analyticsSection" class="grid grid-cols-1 lg:grid-cols-2 gap-4 hidden">
+      <div class="card rounded-2xl p-5">
+        <h3 class="text-sm font-semibold text-slate-200 mb-3">Gasto anual estimado por categoría</h3>
+        <div class="h-64"><canvas id="categoryChart"></canvas></div>
+      </div>
+
+      <div class="card rounded-2xl p-5 space-y-4">
+        <h3 class="text-sm font-semibold text-slate-200">Calculadora rápida de ahorro</h3>
+        <div class="grid grid-cols-2 gap-3 text-sm">
+          <div>
+            <label class="text-xs text-slate-400 block mb-1">Pagas ahora (€/mes)</label>
+            <input id="calcCurrent" type="number" step="0.01" placeholder="Ej: 65" oninput="updateSavingsCalc()" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white" />
+          </div>
+          <div>
+            <label class="text-xs text-slate-400 block mb-1">Oferta competencia (€/mes)</label>
+            <input id="calcNew" type="number" step="0.01" placeholder="Ej: 49" oninput="updateSavingsCalc()" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white" />
+          </div>
+        </div>
+        <div id="calcResult" class="p-3 rounded-xl bg-slate-900/70 border border-slate-800 text-sm text-slate-300">
+          Introduce dos importes para ver el ahorro anual.
+        </div>
+        <div class="pt-2 border-t border-slate-800">
+          <p class="text-xs text-slate-400 mb-2">Comparadores útiles en España:</p>
+          <div class="flex flex-wrap gap-2 text-xs">
+            <a href="https://comparador.cnmc.gob.es/" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-400">CNMC (Luz y Gas)</a>
+            <a href="https://www.rastreator.com/" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-400">Rastreator (Seguros)</a>
+            <a href="https://www.acierto.com/" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-400">Acierto (Seguros)</a>
+            <a href="https://www.roams.es/" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-400">Roams (Internet/Móvil)</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="border-t border-slate-800 py-4 text-center text-xs text-slate-500">
+    Pozo Sin Fondo · Tus datos se guardan solo en tu navegador (localStorage). Recuerda exportar copias JSON de vez en cuando.
+  </footer>
+
+  <!-- MODAL AÑADIR / EDITAR SERVICIO -->
+  <div id="serviceModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="card rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="modalTitle" class="text-lg font-bold text-white">Nuevo servicio</h3>
+        <button onclick="closeServiceModal()" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+
+      <form id="serviceForm" onsubmit="saveService(event)" class="space-y-4">
+        <input type="hidden" id="srvId" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+          <div>
+            <label class="text-xs text-slate-400 block mb-1">Tipo de servicio</label>
+            <select id="srvType" onchange="renderSwitchFields()" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white">
+              <option value="luz">⚡ Luz</option>
+              <option value="gas">🔥 Gas</option>
+              <option value="agua">💧 Agua</option>
+              <option value="internet">📶 Internet / Móvil</option>
+              <option value="seguro_casa">🏠 Seguro Casa</option>
+              <option value="coche">🚗 Coche</option>
+              <option value="moto">🏍️ Moto</option>
+              <option value="patinete_mio">🛴 Patinete (Mío)</option>
+              <option value="patinete_pareja">🛴 Patinete (Pareja)</option>
+              <option value="otro">➕ Otro</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs text-slate-400 block mb-1">Vivienda / Ubicación</label>
+            <div class="flex gap-1.5">
+              <select id="srvHouse" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></select>
+              <button type="button" onclick="quickAddHouse()" title="Nueva casa" class="px-2.5 rounded-lg bg-slate-800 border border-slate-700 hover:bg-slate-700 text-sky-400 font-bold">+</button>
+            </div>
+          </div>
+          <div>
+            <label class="text-xs text-slate-400 block mb-1">Compañía / Aseguradora *</label>
+            <input id="srvProvider" required placeholder="Ej: Iberdrola, Mapfre..." class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white" />
+          </div>
+          <div>
+            <label class="text-xs text-slate-400 block mb-1">Nombre / Alias (opcional)</label>
+            <input id="srvAlias" placeholder="Ej: Luz piso Mollet" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white" />
+          </div>
+          <div>
+            <label class="text-xs text-slate-400 block mb-1">Importe (€) *</label>
+            <input id="srvAmount" type="number" step="0.01" required placeholder="0.00" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white" />
+          </div>
+          <div>
+            <label class="text-xs text-slate-400 block mb-1">Periodicidad</label>
+            <select id="srvCycle" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white">
+              <option value="mensual">Mensual</option>
+              <option value="bimestral">Bimestral</option>
+              <option value="trimestral">Trimestral</option>
+              <option value="semestral">Semestral</option>
+              <option value="anual">Anual</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs text-slate-400 block mb-1">Fecha de vencimiento / renovación *</label>
+            <input id="srvDueDate" type="date" required class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white" />
+          </div>
+          <div>
+            <label class="text-xs text-slate-400 block mb-1">Notas (permanencia, teléfono bajas...)</label>
+            <input id="srvNotes" placeholder="Ej: Sin permanencia" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white" />
+          </div>
+        </div>
+
+        <!-- DATOS NECESARIOS PARA CAMBIAR DE COMPAÑÍA -->
+        <div class="p-4 rounded-xl bg-slate-900/80 border border-sky-900/60 space-y-3">
+          <div>
+            <h4 class="text-xs font-semibold uppercase tracking-wider text-sky-400">Datos necesarios para cambiar de compañía</h4>
+            <p class="text-[11px] text-slate-400">Guárdalos aquí para tenerlos a mano si encuentras una oferta mejor.</p>
+          </div>
+          <div id="switchFieldsContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm"></div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeServiceModal()" class="px-4 py-2 text-sm rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300">Cancelar</button>
+          <button type="submit" class="px-4 py-2 text-sm font-semibold rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950">Guardar servicio</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL GESTOR DE VIVIENDAS -->
+  <div id="housesModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="card rounded-2xl w-full max-w-md p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold text-white">Mis Viviendas</h3>
+        <button onclick="closeHousesModal()" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+      <form onsubmit="addHouse(event)" class="flex gap-2">
+        <input id="newHouseName" required placeholder="Ej: Casa principal, Pueblo..." class="flex-1 px-3 py-2 text-sm rounded-lg bg-slate-900 border border-slate-700 text-white" />
+        <button type="submit" class="px-4 py-2 text-sm font-semibold rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950">Añadir</button>
+      </form>
+      <div id="housesList" class="space-y-2 max-h-60 overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <script>
+    const TYPE_META = {
+      luz: { label: 'Luz', icon: '⚡', fields: ['CUPS', 'Potencia contratada (kW)', 'Tarifa actual', 'DNI titular'] },
+      gas: { label: 'Gas', icon: '🔥', fields: ['CUPS Gas', 'Peaje (RL.1 / RL.2 / RL.3)', 'Tarifa actual', 'DNI titular'] },
+      agua: { label: 'Agua', icon: '💧', fields: ['Nº Contrato / Póliza', 'Nº Contador', 'Dirección suministro', 'DNI titular'] },
+      internet: { label: 'Internet / Móvil', icon: '📶', fields: ['Nº línea fija/móvil', 'ICC / SIM', 'Permanencia hasta', 'DNI titular'] },
+      seguro_casa: { label: 'Seguro Casa', icon: '🏠', fields: ['Nº Póliza', 'Continente / Contenido (€)', 'Referencia catastral', 'DNI titular'] },
+      coche: { label: 'Coche', icon: '🚗', fields: ['Matrícula', 'Nº Póliza', 'Modalidad (Terceros/Todo riesgo)', 'DNI titular'] },
+      moto: { label: 'Moto', icon: '🏍️', fields: ['Matrícula', 'Nº Póliza', 'Modalidad', 'DNI titular'] },
+      patinete_mio: { label: 'Patinete (Mío)', icon: '🛴', fields: ['Nº Bastidor / Serie', 'Nº Póliza', 'Marca y Modelo', 'DNI titular'] },
+      patinete_pareja: { label: 'Patinete (Pareja)', icon: '🛴', fields: ['Nº Bastidor / Serie', 'Nº Póliza', 'Marca y Modelo', 'DNI titular'] },
+      otro: { label: 'Otro', icon: '➕', fields: ['Nº Contrato / Póliza', 'Referencia cliente', 'Teléfono bajas', 'DNI titular'] }
+    };
+
+    const CYCLE_FACTOR = { mensual: 12, bimestral: 6, trimestral: 4, semestral: 2, anual: 1 };
+
+    let state = loadState();
+    let activeHouseFilter = 'all';
+    let chartInstance = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem('pozoSinFondoData');
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return { houses: [], services: [] };
+    }
+
+    function saveState() {
+      localStorage.setItem('pozoSinFondoData', JSON.stringify(state));
+      renderAll();
+    }
+
+    function annualCost(s) {
+      return (Number(s.amount) || 0) * (CYCLE_FACTOR[s.cycle] || 1);
+    }
+
+    function daysUntil(dateStr) {
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      const due = new Date(dateStr + 'T00:00:00');
+      return Math.ceil((due - today) / (1000 * 60 * 60 * 24));
+    }
+
+    function getFilteredServices() {
+      if (activeHouseFilter === 'all') return state.services;
+      if (activeHouseFilter === 'none') return state.services.filter(s => !s.houseId);
+      return state.services.filter(s => s.houseId === activeHouseFilter);
+    }
+
+    function renderAll() {
+      renderHouseFilterBar();
+      const list = getFilteredServices();
+
+      // KPIs
+      const totalYear = list.reduce((acc, s) => acc + annualCost(s), 0);
+      const totalMonth = totalYear / 12;
+      const upcoming = list.filter(s => { const d = daysUntil(s.dueDate); return d >= 0 && d <= 30; }).length;
+      const expired = list.filter(s => daysUntil(s.dueDate) < 0).length;
+
+      document.getElementById('kpiGrid').innerHTML = `
+        <div class="card rounded-2xl p-4"><p class="text-xs text-slate-400">Gasto anual estimado</p><p class="text-2xl font-bold text-white mt-1">${totalYear.toFixed(2)} €</p></div>
+        <div class="card rounded-2xl p-4"><p class="text-xs text-slate-400">Media mensual</p><p class="text-2xl font-bold text-sky-400 mt-1">${totalMonth.toFixed(2)} €</p></div>
+        <div class="card rounded-2xl p-4"><p class="text-xs text-slate-400">Vencen en ≤ 30 días</p><p class="text-2xl font-bold text-amber-400 mt-1">${upcoming}</p></div>
+        <div class="card rounded-2xl p-4"><p class="text-xs text-slate-400">Vencidos</p><p class="text-2xl font-bold text-rose-400 mt-1">${expired}</p></div>
+      `;
+
+      const empty = state.services.length === 0;
+      document.getElementById('emptyState').classList.toggle('hidden', !empty);
+      document.getElementById('servicesSection').classList.toggle('hidden', empty);
+      document.getElementById('analyticsSection').classList.toggle('hidden', empty);
+
+      if (!empty) {
+        renderServicesList(list);
+        renderChart(list);
+      }
+    }
+
+    function renderHouseFilterBar() {
+      const bar = document.getElementById('houseFilterBar');
+      const btnClass = (active) => active
+        ? 'px-3 py-1 text-xs font-semibold rounded-full bg-sky-500 text-slate-950 whitespace-nowrap'
+        : 'px-3 py-1 text-xs rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 whitespace-nowrap';
+
+      let html = `<button onclick="setHouseFilter('all')" class="${btnClass(activeHouseFilter === 'all')}">Todas las casas</button>`;
+      state.houses.forEach(h => {
+        html += `<button onclick="setHouseFilter('${h.id}')" class="${btnClass(activeHouseFilter === h.id)}">🏠 ${h.name}</button>`;
+      });
+      html += `<button onclick="setHouseFilter('none')" class="${btnClass(activeHouseFilter === 'none')}">Común / Sin casa</button>`;
+      bar.innerHTML = html;
+    }
+
+    function setHouseFilter(id) {
+      activeHouseFilter = id;
+      renderAll();
+    }
+
+    function renderServicesList(list) {
+      document.getElementById('servicesCount').textContent = `${list.length} registro(s)`;
+      const container = document.getElementById('servicesList');
+      if (list.length === 0) {
+        container.innerHTML = `<div class="col-span-full card rounded-xl p-6 text-center text-sm text-slate-400">No hay servicios asignados a esta vivienda todavía.</div>`;
+        return;
+      }
+
+      const sorted = [...list].sort((a, b) => daysUntil(a.dueDate) - daysUntil(b.dueDate));
+      container.innerHTML = sorted.map(s => {
+        const meta = TYPE_META[s.type] || TYPE_META.otro;
+        const d = daysUntil(s.dueDate);
+        const badgeCls = d < 0 ? 'badge-danger' : (d <= 30 ? 'badge-warn' : 'badge-ok');
+        const badgeTxt = d < 0 ? `Vencido hace ${Math.abs(d)} d` : (d === 0 ? 'Vence hoy' : `En ${d} días`);
+        const house = state.houses.find(h => h.id === s.houseId);
+        const houseTag = house ? `<span class="text-[11px] px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300">🏠 ${house.name}</span>` : '';
+
+        const switchRows = (meta.fields || []).map(f => {
+          const val = (s.switchData && s.switchData[f]) ? s.switchData[f] : '';
+          return `<div class="flex justify-between items-center gap-2 py-1 border-b border-slate-800/70 last:border-0 text-xs">
+            <span class="text-slate-400">${f}:</span>
+            <span class="${val ? 'text-slate-100 font-mono' : 'text-amber-400/80 italic'}">${val || 'Pendiente'}</span>
+          </div>`;
+        }).join('');
+
+        return `
+          <div class="card rounded-2xl p-4 flex flex-col gap-3">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <div class="text-2xl">${meta.icon}</div>
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <h3 class="font-semibold text-white">${s.alias || s.provider}</h3>
+                    ${houseTag}
+                  </div>
+                  <p class="text-xs text-slate-400">${s.provider} · ${meta.label}</p>
+                </div>
+              </div>
+              <span class="text-[11px] px-2.5 py-0.5 rounded-full font-medium whitespace-nowrap ${badgeCls}">${badgeTxt}</span>
+            </div>
+
+            <div class="flex items-baseline justify-between bg-slate-900/60 rounded-xl px-3 py-2 border border-slate-800">
+              <div>
+                <span class="text-lg font-bold text-white">${Number(s.amount).toFixed(2)} €</span>
+                <span class="text-xs text-slate-400">/ ${s.cycle}</span>
+              </div>
+              <span class="text-xs text-sky-400 font-medium">${annualCost(s).toFixed(2)} €/año</span>
+            </div>
+
+            <details class="group bg-slate-900/40 rounded-xl border border-slate-800 px-3 py-2">
+              <summary class="text-xs text-sky-400 cursor-pointer select-none font-medium">Datos para cambiar de compañía</summary>
+              <div class="mt-2">${switchRows}</div>
+              ${s.notes ? `<p class="text-[11px] text-slate-400 mt-2 pt-2 border-t border-slate-800">📝 ${s.notes}</p>` : ''}
+            </details>
+
+            <div class="flex items-center justify-between text-xs pt-1">
+              <span class="text-slate-500">Vence: ${s.dueDate}</span>
+              <div class="flex gap-2">
+                <button onclick="openServiceModal('${s.type}', '${s.id}')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">Editar</button>
+                <button onclick="deleteService('${s.id}')" class="px-2.5 py-1 rounded-lg bg-rose-950/60 hover:bg-rose-900 text-rose-300 border border-rose-900/60">Borrar</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderChart(list) {
+      const totals = {};
+      list.forEach(s => {
+        const label = (TYPE_META[s.type] || TYPE_META.otro).label;
+        totals[label] = (totals[label] || 0) + annualCost(s);
+      });
+      const ctx = document.getElementById('categoryChart').getContext('2d');
+      if (chartInstance) chartInstance.destroy();
+      chartInstance = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: Object.keys(totals),
+          datasets: [{
+            data: Object.values(totals),
+            backgroundColor: ['#38bdf8', '#fbbf24', '#34d399', '#a78bfa', '#f87171', '#fb923c', '#94a3b8'],
+            borderColor: '#1e293b',
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'right', labels: { color: '#cbd5e1', font: { size: 11 } } } }
+        }
+      });
+    }
+
+    function updateSavingsCalc() {
+      const cur = parseFloat(document.getElementById('calcCurrent').value) || 0;
+      const nw = parseFloat(document.getElementById('calcNew').value) || 0;
+      const el = document.getElementById('calcResult');
+      if (!cur || !nw) {
+        el.innerHTML = 'Introduce dos importes para ver el ahorro anual.';
+        return;
+      }
+      const diffYear = (cur - nw) * 12;
+      if (diffYear > 0) {
+        el.innerHTML = `Ahorrarías <strong class="text-emerald-400">${diffYear.toFixed(2)} € al año</strong> (${(cur - nw).toFixed(2)} €/mes).`;
+      } else if (diffYear < 0) {
+        el.innerHTML = `Pagarías <strong class="text-rose-400">${Math.abs(diffYear).toFixed(2)} € más al año</strong>.`;
+      } else {
+        el.innerHTML = 'El coste es exactamente el mismo.';
+      }
+    }
+
+    // MODALES SERVICIO
+    function populateHouseSelect(selectedId = '') {
+      const sel = document.getElementById('srvHouse');
+      sel.innerHTML = `<option value="">Común / Sin casa</option>` +
+        state.houses.map(h => `<option value="${h.id}" ${h.id === selectedId ? 'selected' : ''}>${h.name}</option>`).join('');
+    }
+
+    function openServiceModal(type = 'luz', id = null) {
+      document.getElementById('serviceForm').reset();
+      document.getElementById('srvId').value = id || '';
+      document.getElementById('modalTitle').textContent = id ? 'Editar servicio' : 'Nuevo servicio';
+
+      if (id) {
+        const s = state.services.find(x => x.id === id);
+        if (s) {
+          document.getElementById('srvType').value = s.type;
+          populateHouseSelect(s.houseId || '');
+          document.getElementById('srvProvider').value = s.provider;
+          document.getElementById('srvAlias').value = s.alias || '';
+          document.getElementById('srvAmount').value = s.amount;
+          document.getElementById('srvCycle').value = s.cycle;
+          document.getElementById('srvDueDate').value = s.dueDate;
+          document.getElementById('srvNotes').value = s.notes || '';
+          renderSwitchFields(s.switchData || {});
+        }
+      } else {
+        document.getElementById('srvType').value = type;
+        populateHouseSelect(activeHouseFilter !== 'all' && activeHouseFilter !== 'none' ? activeHouseFilter : '');
+        renderSwitchFields({});
+      }
+
+      const m = document.getElementById('serviceModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    }
+
+    function closeServiceModal() {
+      const m = document.getElementById('serviceModal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+    }
+
+    function renderSwitchFields(values = {}) {
+      const type = document.getElementById('srvType').value;
+      const fields = (TYPE_META[type] || TYPE_META.otro).fields;
+      document.getElementById('switchFieldsContainer').innerHTML = fields.map(f => `
+        <div>
+          <label class="text-xs text-slate-400 block mb-1">${f}</label>
+          <input data-switch-field="${f}" value="${values[f] || ''}" placeholder="Opcional" class="w-full px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white text-xs" />
+        </div>
+      `).join('');
+    }
+
+    function saveService(e) {
+      e.preventDefault();
+      const id = document.getElementById('srvId').value || 'srv_' + Date.now();
+      const switchData = {};
+      document.querySelectorAll('[data-switch-field]').forEach(inp => {
+        if (inp.value.trim()) switchData[inp.dataset.switchField] = inp.value.trim();
+      });
+
+      const record = {
+        id,
+        type: document.getElementById('srvType').value,
+        houseId: document.getElementById('srvHouse').value || '',
+        provider: document.getElementById('srvProvider').value.trim(),
+        alias: document.getElementById('srvAlias').value.trim(),
+        amount: parseFloat(document.getElementById('srvAmount').value),
+        cycle: document.getElementById('srvCycle').value,
+        dueDate: document.getElementById('srvDueDate').value,
+        notes: document.getElementById('srvNotes').value.trim(),
+        switchData
+      };
+
+      const idx = state.services.findIndex(x => x.id === id);
+      if (idx >= 0) state.services[idx] = record;
+      else state.services.push(record);
+
+      closeServiceModal();
+      saveState();
+    }
+
+    function deleteService(id) {
+      state.services = state.services.filter(s => s.id !== id);
+      saveState();
+    }
+
+    // GESTOR DE VIVIENDAS
+    function openHousesModal() {
+      renderHousesList();
+      const m = document.getElementById('housesModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    }
+
+    function closeHousesModal() {
+      const m = document.getElementById('housesModal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+    }
+
+    function renderHousesList() {
+      const el = document.getElementById('housesList');
+      if (state.houses.length === 0) {
+        el.innerHTML = `<p class="text-xs text-slate-400 text-center py-3">Aún no has añadido ninguna vivienda.</p>`;
+        return;
+      }
+      el.innerHTML = state.houses.map(h => `
+        <div class="flex items-center justify-between px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-sm">
+          <span>🏠 ${h.name}</span>
+          <button onclick="deleteHouse('${h.id}')" class="text-xs text-rose-400 hover:text-rose-300">Eliminar</button>
+        </div>
+      `).join('');
+    }
+
+    function addHouse(e) {
+      e.preventDefault();
+      const inp = document.getElementById('newHouseName');
+      const name = inp.value.trim();
+      if (!name) return;
+      state.houses.push({ id: 'h_' + Date.now(), name });
+      inp.value = '';
+      renderHousesList();
+      saveState();
+    }
+
+    function quickAddHouse() {
+      const name = prompt('Nombre de la nueva vivienda (ej: Casa pueblo):');
+      if (!name || !name.trim()) return;
+      const h = { id: 'h_' + Date.now(), name: name.trim() };
+      state.houses.push(h);
+      populateHouseSelect(h.id);
+      saveState();
+    }
+
+    function deleteHouse(id) {
+      state.houses = state.houses.filter(h => h.id !== id);
+      state.services.forEach(s => { if (s.houseId === id) s.houseId = ''; });
+      if (activeHouseFilter === id) activeHouseFilter = 'all';
+      renderHousesList();
+      saveState();
+    }
+
+    // EXPORTAR / IMPORTAR JSON
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      const d = new Date().toISOString().slice(0, 10);
+      a.download = `pozo-sin-fondo-backup-${d}.json`;
+      a.click();
+    }
+
+    function importJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = JSON.parse(e.target.result);
+          state = {
+            houses: Array.isArray(data.houses) ? data.houses : [],
+            services: Array.isArray(data.services) ? data.services : (Array.isArray(data) ? data : [])
+          };
+          saveState();
+        } catch (err) {
+          alert('El archivo JSON no es válido.');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
